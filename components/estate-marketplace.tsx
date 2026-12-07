@@ -62,6 +62,8 @@ type LocationSuggestion = {
 type GeocodingResult = {
   display_name: string
   type: string
+  lat?: string
+  lon?: string
   address?: {
     building?: string
     city?: string
@@ -77,6 +79,45 @@ type GeocodingResult = {
     village?: string
     state?: string
   }
+}
+
+function getNearbySuggestions(result: GeocodingResult): LocationSuggestion[] {
+  const address = result.address
+  if (!address) return []
+
+  const city = address.city ?? address.town ?? address.village ?? address.state
+  const details = [city, address.state]
+    .filter((part, index, parts): part is string => Boolean(part) && parts.indexOf(part) === index)
+    .join(", ")
+  const places = [
+    { label: address.neighbourhood ?? address.suburb, kind: "Nearby area" },
+    { label: address.city_district ?? address.hamlet, kind: "Nearby locality" },
+    { label: address.town ?? address.village ?? address.city, kind: "City" },
+  ]
+  const suggestions = places
+    .filter((place): place is { label: string; kind: string } => Boolean(place.label))
+    .map((place) => ({
+      label: place.label,
+      detail: details,
+      searchTerm: [place.label, city].filter((part, index, parts): part is string =>
+        Boolean(part) && parts.indexOf(part) === index,
+      ).join(", "),
+      kind: place.kind,
+    }))
+
+  if (address.postcode) {
+    suggestions.push({
+      label: address.postcode,
+      detail: details,
+      searchTerm: address.postcode,
+      kind: "PIN code",
+    })
+  }
+
+  return suggestions.filter(
+    (location, index, locations) =>
+      locations.findIndex((item) => item.searchTerm.toLowerCase() === location.searchTerm.toLowerCase()) === index,
+  )
 }
 
 const popularLocations: LocationSuggestion[] = [
@@ -317,6 +358,10 @@ export default function EstateMarketplace() {
   const [locationOpen, setLocationOpen] = useState(false)
   const [city, setCity] = useState("Bengaluru")
   const [locationSearch, setLocationSearch] = useState("")
+  const [nearbyLocations, setNearbyLocations] = useState<LocationSuggestion[]>([])
+  const [nearbyAnchor, setNearbyAnchor] = useState("")
+  const [nearbyLoading, setNearbyLoading] = useState(false)
+  const [nearbyError, setNearbyError] = useState("")
   const [remoteLocations, setRemoteLocations] = useState<LocationSuggestion[]>([])
   const [locationLoading, setLocationLoading] = useState(false)
   const [locationError, setLocationError] = useState("")
@@ -422,12 +467,13 @@ export default function EstateMarketplace() {
   }, [locationSearch])
 
   const suggestions = useMemo(() => {
-    const localTerms = new Set(localSuggestions.map((location) => location.searchTerm.toLowerCase()))
+    const baseSuggestions = locationSearch ? localSuggestions : nearbyLocations.length ? nearbyLocations : localSuggestions
+    const localTerms = new Set(baseSuggestions.map((location) => location.searchTerm.toLowerCase()))
     return [
-      ...localSuggestions,
+      ...baseSuggestions,
       ...remoteLocations.filter((location) => !localTerms.has(location.searchTerm.toLowerCase())),
     ].slice(0, 7)
-  }, [localSuggestions, remoteLocations])
+  }, [localSuggestions, nearbyLocations, locationSearch, remoteLocations])
 
   const selectLocation = (location: LocationSuggestion) => {
     setCity(location.label)
@@ -464,6 +510,9 @@ export default function EstateMarketplace() {
           if (!response.ok) throw new Error("We couldn't identify this location. Try searching instead.")
           const result = (await response.json()) as GeocodingResult
           const address = result.address
+          const nearby = getNearbySuggestions(result)
+          setNearbyLocations(nearby)
+          setNearbyAnchor(address?.neighbourhood ?? address?.suburb ?? address?.town ?? address?.city ?? "")
           const street = address?.house_number && address.road
             ? `${address.house_number} ${address.road}`
             : address?.building ?? address?.road
@@ -506,6 +555,58 @@ export default function EstateMarketplace() {
         setLocating(false)
       },
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    )
+  }
+
+  const loadNearbyLocations = () => {
+    if (nearbyLoading) return
+    if (!navigator.geolocation) {
+      setNearbyError("Location access is unavailable in this browser.")
+      return
+    }
+
+    setNearbyLoading(true)
+    setNearbyError("")
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        try {
+          const params = new URLSearchParams({
+            lat: String(coords.latitude),
+            lon: String(coords.longitude),
+            format: "jsonv2",
+            addressdetails: "1",
+            zoom: "18",
+          })
+          const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, {
+            headers: { Accept: "application/json" },
+          })
+          if (!response.ok) throw new Error("Nearby places are temporarily unavailable.")
+          const result = (await response.json()) as GeocodingResult
+          const nearby = getNearbySuggestions(result)
+          setNearbyLocations(nearby)
+          setNearbyAnchor(
+            result.address?.neighbourhood ??
+              result.address?.suburb ??
+              result.address?.town ??
+              result.address?.city ??
+              "",
+          )
+          if (!nearby.length) setNearbyError("No nearby places were found. Search for a location instead.")
+        } catch (error) {
+          if (error instanceof Error) setNearbyError(error.message)
+        } finally {
+          setNearbyLoading(false)
+        }
+      },
+      (error) => {
+        setNearbyError(
+          error.code === error.PERMISSION_DENIED
+            ? "Allow location access to see places near you, or search for a place."
+            : "We couldn't find places near you. Search for a place instead.",
+        )
+        setNearbyLoading(false)
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 },
     )
   }
 
@@ -555,8 +656,10 @@ export default function EstateMarketplace() {
               title={city}
               aria-label={`Choose location. Current location: ${city}`}
               onClick={() => {
-                setLocationOpen((open) => !open)
+                const opening = !locationOpen
+                setLocationOpen(opening)
                 setLocationError("")
+                if (opening) loadNearbyLocations()
               }}
             >
               <MapPin size={17} />
@@ -614,13 +717,19 @@ export default function EstateMarketplace() {
                   <span>{locating ? "Finding your location..." : "Use My Current Location"}</span>
                   {locating && <span className="location-spinner" aria-hidden="true" />}
                 </button>
-                {(locationError || locationLoading) && (
-                  <p className={locationError ? "location-status location-error" : "location-status"}>
-                    {locationError || "Finding matching places..."}
+                {(locationError || locationLoading || nearbyError || nearbyLoading) && (
+                  <p className={locationError || nearbyError ? "location-status location-error" : "location-status"}>
+                    {locationError ||
+                      nearbyError ||
+                      (locationLoading ? "Finding matching places..." : "Finding places near you...")}
                   </p>
                 )}
                 <span className="location-results-title">
-                  {locationSearch ? "Suggested places" : "Popular near you"}
+                  {locationSearch
+                    ? "Suggested places"
+                    : nearbyAnchor
+                      ? `Near ${nearbyAnchor}`
+                      : "Popular places"}
                 </span>
                 <div className="location-suggestions" role="listbox" aria-label="Location suggestions">
                   {suggestions.map((item, index) => (
