@@ -179,6 +179,45 @@ button,input,select { font:inherit; } button { cursor:pointer; }
   .advantage-section { padding:45px 18px 48px; }.advantage-heading { display:block; }.advantage-heading h2 { margin-top:8px; font-size:28px; }.advantage-grid { grid-template-columns:1fr 1fr; gap:8px; }.advantage-card { min-height:188px; padding:20px 16px 18px; border-radius:14px; }.advantage-card svg { width:25px; height:25px; margin-bottom:24px; }.advantage-card h3 { font-size:15px; }.advantage-card p { font-size:10px; }
 }
 
+.location-menu { width:min(360px,calc(100vw - 28px)); padding:16px; }
+.location-menu-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:1px 2px 13px; }
+.location-menu-title { padding:0; color:#344f40; font-size:12px; letter-spacing:.5px; }
+.location-menu-heading p { margin:5px 0 0; color:#8a928b; font-size:10px; }
+.location-close { width:28px; height:28px; display:grid; place-items:center; flex:none; border:0; border-radius:50%; background:#f0f2ed; color:#66766a; }
+.location-search-box { height:43px; display:flex; align-items:center; gap:9px; padding:0 11px; border:1px solid #dfe5dd; border-radius:8px; background:#fff; color:#738176; }
+.location-search-box:focus-within { border-color:#76937e; box-shadow:0 0 0 3px rgba(67,111,78,.1); }
+.location-search-box input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:#344f40; font-size:11px; }
+.location-search-box input::placeholder { color:#a0a79f; }
+.location-search-box button { display:grid; place-items:center; border:0; background:transparent; color:#909991; }
+.current-location-option { width:100%; min-height:43px; display:flex; align-items:center; gap:10px; margin:10px 0 12px; padding:0 10px; border:0; border-radius:8px; background:#f1f5f0; color:#315d42; text-align:left; font-size:11px; font-weight:700; }
+.current-location-option:disabled { cursor:wait; opacity:.72; }
+.current-location-option>svg { flex:none; }
+.location-spinner { width:15px; height:15px; margin-left:auto; border:2px solid #c9d7ca; border-top-color:#315d42; border-radius:50%; animation:location-spin .8s linear infinite; }
+@keyframes location-spin { to { transform:rotate(360deg); } }
+.location-status { margin:0 0 10px; color:#718176; font-size:10px; line-height:1.45; }
+.location-error { color:#a04d3c; }
+.location-results-title { display:block; padding:0 2px 6px; color:#90978e; font-size:9px; font-weight:750; letter-spacing:.8px; text-transform:uppercase; }
+.location-suggestions { max-height:244px; overflow-y:auto; }
+.location-menu .city-option { min-height:48px; gap:9px; padding:6px 7px; }
+.location-menu .city-option>svg:first-child { flex:none; color:#819482; }
+.location-menu .city-option:hover,.location-menu .city-selected { background:#f1f5f0; }
+.location-suggestion-copy { min-width:0; display:grid; gap:3px; }
+.location-suggestion-copy strong { overflow:hidden; color:#405448; font-size:11px; font-weight:650; text-overflow:ellipsis; white-space:nowrap; }
+.location-suggestion-copy small { overflow:hidden; color:#939a92; font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+.location-suggestion-kind { flex:none; margin-left:auto; color:#a0a69e; font-size:8px; text-transform:capitalize; }
+.location-no-results { margin:0; padding:13px 5px; color:#89928a; font-size:10px; line-height:1.5; }
+.location-attribution { display:block; margin-top:10px; color:#a0a59e; font-size:8px; text-align:right; }
+.location-trigger strong { display:block; max-width:142px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+@media (max-width:640px) {
+  .location-menu { position:fixed; top:70px; left:14px; width:calc(100vw - 28px); }
+  .location-trigger strong { max-width:96px; }
+}
+@media (max-width:360px) {
+  .location-menu { top:66px; }
+  .location-trigger strong { max-width:75px; }
+}
+
 /* A more editorial footer gives home seekers and owners two clear next steps. */
 .site-footer { margin-top:18px; background:#f7f6f2; }
 .footer-cta { padding:38px 32px; background:#20392f; }

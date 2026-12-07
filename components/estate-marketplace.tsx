@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import type { CSSProperties } from "react"
 import {
   ArrowDownUp,
@@ -51,6 +51,48 @@ type Property = {
   badge?: string
   rent?: boolean
 }
+
+type LocationSuggestion = {
+  label: string
+  detail: string
+  searchTerm: string
+  kind: string
+}
+
+type GeocodingResult = {
+  display_name: string
+  type: string
+  address?: {
+    building?: string
+    city?: string
+    city_district?: string
+    county?: string
+    hamlet?: string
+    house_number?: string
+    neighbourhood?: string
+    postcode?: string
+    road?: string
+    suburb?: string
+    town?: string
+    village?: string
+    state?: string
+  }
+}
+
+const popularLocations: LocationSuggestion[] = [
+  { label: "Bengaluru", detail: "Karnataka", searchTerm: "Bengaluru", kind: "City" },
+  { label: "Indiranagar", detail: "Bengaluru, Karnataka", searchTerm: "Indiranagar, Bengaluru", kind: "Locality" },
+  { label: "Koramangala", detail: "Bengaluru, Karnataka", searchTerm: "Koramangala, Bengaluru", kind: "Locality" },
+  { label: "Whitefield", detail: "Bengaluru, Karnataka", searchTerm: "Whitefield, Bengaluru", kind: "Locality" },
+  { label: "Hyderabad", detail: "Telangana", searchTerm: "Hyderabad", kind: "City" },
+  { label: "Goa", detail: "India", searchTerm: "Goa", kind: "City" },
+  { label: "Mumbai", detail: "Maharashtra", searchTerm: "Mumbai", kind: "City" },
+  { label: "Bhubaneswar", detail: "Odisha", searchTerm: "Bhubaneswar", kind: "City" },
+  { label: "560001", detail: "Bengaluru, Karnataka", searchTerm: "560001", kind: "PIN code" },
+  { label: "560034", detail: "Koramangala, Bengaluru", searchTerm: "560034", kind: "PIN code" },
+  { label: "500001", detail: "Hyderabad, Telangana", searchTerm: "500001", kind: "PIN code" },
+  { label: "400001", detail: "Mumbai, Maharashtra", searchTerm: "400001", kind: "PIN code" },
+]
 
 const properties: Property[] = [
   {
@@ -274,10 +316,198 @@ export default function EstateMarketplace() {
   const [mobileMenu, setMobileMenu] = useState(false)
   const [locationOpen, setLocationOpen] = useState(false)
   const [city, setCity] = useState("Bengaluru")
+  const [locationSearch, setLocationSearch] = useState("")
+  const [remoteLocations, setRemoteLocations] = useState<LocationSuggestion[]>([])
+  const [locationLoading, setLocationLoading] = useState(false)
+  const [locationError, setLocationError] = useState("")
+  const [locating, setLocating] = useState(false)
+  const lastGeocodingRequest = useRef(0)
   const [searchTab, setSearchTab] = useState("Buy")
   const [propertyType, setPropertyType] = useState("All Residential")
   const [demandFeedback, setDemandFeedback] = useState<"yes" | "no" | null>(null)
   const [openNavMenu, setOpenNavMenu] = useState<string | null>(null)
+
+  useEffect(() => {
+    const savedLocation = window.localStorage.getItem("haven-location")
+    const savedSearch = window.localStorage.getItem("haven-location-search")
+    if (savedLocation) setCity(savedLocation)
+    if (savedSearch) setQuery(savedSearch)
+  }, [])
+
+  useEffect(() => {
+    const search = locationSearch.trim()
+    if (!locationOpen || search.length < 2) {
+      setRemoteLocations([])
+      setLocationLoading(false)
+      return
+    }
+
+    const controller = new AbortController()
+    const delay = Math.max(700, 1000 - (Date.now() - lastGeocodingRequest.current))
+    setLocationLoading(true)
+    setLocationError("")
+
+    const timeout = window.setTimeout(async () => {
+      lastGeocodingRequest.current = Date.now()
+      try {
+        const params = new URLSearchParams({
+          q: search,
+          format: "jsonv2",
+          addressdetails: "1",
+          countrycodes: "in",
+          limit: "5",
+        })
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        })
+        if (!response.ok) throw new Error("Location search is temporarily unavailable.")
+        const results = (await response.json()) as GeocodingResult[]
+        setRemoteLocations(
+          results.map((result) => {
+            const address = result.address
+            const place =
+              address?.neighbourhood ??
+              address?.suburb ??
+              address?.city_district ??
+              address?.town ??
+              address?.village ??
+              address?.city ??
+              result.display_name.split(",")[0]
+            const cityName = address?.city ?? address?.town ?? address?.village
+            const label = address?.postcode && /^\d{6}$/.test(search)
+              ? address.postcode
+              : place
+            const detail = [
+              address?.postcode && label !== address.postcode ? address.postcode : undefined,
+              cityName,
+              address?.state,
+            ]
+              .filter((part, index, parts): part is string => Boolean(part) && parts.indexOf(part) === index)
+              .join(", ") || result.display_name
+            return {
+              label,
+              detail,
+              searchTerm: [place, cityName].filter((part, index, parts): part is string =>
+                Boolean(part) && parts.indexOf(part) === index,
+              ).join(", "),
+              kind: result.type.replaceAll("_", " "),
+            }
+          }),
+        )
+      } catch (error) {
+        if (error instanceof Error && error.name !== "AbortError") {
+          setLocationError(error.message)
+          setRemoteLocations([])
+        }
+      } finally {
+        if (!controller.signal.aborted) setLocationLoading(false)
+      }
+    }, delay)
+
+    return () => {
+      window.clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [locationOpen, locationSearch])
+
+  const localSuggestions = useMemo(() => {
+    const search = locationSearch.trim().toLowerCase()
+    const matches = search
+      ? popularLocations.filter((location) =>
+          `${location.label} ${location.detail} ${location.kind}`.toLowerCase().includes(search),
+        )
+      : popularLocations.slice(0, 6)
+    return matches
+  }, [locationSearch])
+
+  const suggestions = useMemo(() => {
+    const localTerms = new Set(localSuggestions.map((location) => location.searchTerm.toLowerCase()))
+    return [
+      ...localSuggestions,
+      ...remoteLocations.filter((location) => !localTerms.has(location.searchTerm.toLowerCase())),
+    ].slice(0, 7)
+  }, [localSuggestions, remoteLocations])
+
+  const selectLocation = (location: LocationSuggestion) => {
+    setCity(location.label)
+    setQuery(location.searchTerm)
+    window.localStorage.setItem("haven-location", location.label)
+    window.localStorage.setItem("haven-location-search", location.searchTerm)
+    setLocationOpen(false)
+    setLocationSearch("")
+    setLocationError("")
+  }
+
+  const useCurrentLocation = () => {
+    if (locating) return
+    if (!navigator.geolocation) {
+      setLocationError("Your browser does not support location access.")
+      return
+    }
+
+    setLocating(true)
+    setLocationError("")
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        try {
+          const params = new URLSearchParams({
+            lat: String(coords.latitude),
+            lon: String(coords.longitude),
+            format: "jsonv2",
+            addressdetails: "1",
+            zoom: "18",
+          })
+          const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, {
+            headers: { Accept: "application/json" },
+          })
+          if (!response.ok) throw new Error("We couldn't identify this location. Try searching instead.")
+          const result = (await response.json()) as GeocodingResult
+          const address = result.address
+          const street = address?.house_number && address.road
+            ? `${address.house_number} ${address.road}`
+            : address?.building ?? address?.road
+          const locality =
+            address?.neighbourhood ??
+            address?.suburb ??
+            address?.city_district ??
+            address?.hamlet ??
+            address?.town ??
+            address?.village ??
+            address?.city ??
+            address?.postcode
+          const cityName = address?.city ?? address?.town ?? address?.village ?? address?.state
+          const label = [street, locality, cityName]
+            .filter((part, index, parts): part is string => Boolean(part) && parts.indexOf(part) === index)
+            .join(", ") || result.display_name
+          const searchTerm = [locality, cityName]
+            .filter((part, index, parts): part is string => Boolean(part) && parts.indexOf(part) === index)
+            .join(", ") || label
+          selectLocation({
+            label,
+            detail: [address?.postcode, address?.state]
+              .filter((part, index, parts): part is string => Boolean(part) && parts.indexOf(part) === index)
+              .join(", ") || `GPS accuracy ±${Math.round(coords.accuracy)} m`,
+            searchTerm,
+            kind: "Current location",
+          })
+        } catch (error) {
+          if (error instanceof Error) setLocationError(error.message)
+        } finally {
+          setLocating(false)
+        }
+      },
+      (error) => {
+        setLocationError(
+          error.code === error.PERMISSION_DENIED
+            ? "Location access was denied. You can search for a place instead."
+            : "We couldn't access your location. Please try again or search for a place.",
+        )
+        setLocating(false)
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    )
+  }
 
   const visible = useMemo(
     () =>
@@ -322,7 +552,12 @@ export default function EstateMarketplace() {
               type="button"
               aria-expanded={locationOpen}
               aria-controls="location-menu"
-              onClick={() => setLocationOpen((open) => !open)}
+              title={city}
+              aria-label={`Choose location. Current location: ${city}`}
+              onClick={() => {
+                setLocationOpen((open) => !open)
+                setLocationError("")
+              }}
             >
               <MapPin size={17} />
               <span>
@@ -333,23 +568,88 @@ export default function EstateMarketplace() {
             </button>
             {locationOpen && (
               <div className="location-menu" id="location-menu">
-                <span className="location-menu-title">Choose a market</span>
-                {["Bengaluru", "Hyderabad", "Goa", "Mumbai"].map((item) => (
+                <div className="location-menu-heading">
+                  <div>
+                    <span className="location-menu-title">Find your place</span>
+                    <p>Search by city, locality or PIN code</p>
+                  </div>
                   <button
-                    key={item}
+                    className="location-close"
                     type="button"
-                    className={city === item ? "city-option city-selected" : "city-option"}
-                    onClick={() => {
-                      setCity(item)
-                      setQuery(item)
-                      setLocationOpen(false)
-                    }}
+                    aria-label="Close location search"
+                    onClick={() => setLocationOpen(false)}
                   >
-                    <MapPin size={14} />
-                    {item}
-                    {city === item && <Check size={14} />}
+                    <X size={17} />
+                  </button>
+                </div>
+                <div className="location-search-box">
+                  <Search size={17} />
+                  <input
+                    autoFocus
+                    aria-label="Search cities, areas, localities or PIN codes"
+                    value={locationSearch}
+                    onChange={(event) => setLocationSearch(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") setLocationOpen(false)
+                    }}
+                    placeholder="Try Indiranagar or 560001"
+                  />
+                  {locationSearch && (
+                    <button
+                      type="button"
+                      aria-label="Clear location search"
+                      onClick={() => setLocationSearch("")}
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="current-location-option"
+                  onClick={useCurrentLocation}
+                  disabled={locating}
+                >
+                  <LocateFixed size={17} />
+                  <span>{locating ? "Finding your location..." : "Use My Current Location"}</span>
+                  {locating && <span className="location-spinner" aria-hidden="true" />}
+                </button>
+                {(locationError || locationLoading) && (
+                  <p className={locationError ? "location-status location-error" : "location-status"}>
+                    {locationError || "Finding matching places..."}
+                  </p>
+                )}
+                <span className="location-results-title">
+                  {locationSearch ? "Suggested places" : "Popular near you"}
+                </span>
+                <div className="location-suggestions" role="listbox" aria-label="Location suggestions">
+                  {suggestions.map((item, index) => (
+                  <button
+                    key={`${item.searchTerm}-${index}`}
+                    type="button"
+                    className="city-option"
+                    role="option"
+                    aria-selected={city === item.label}
+                    onClick={() => selectLocation(item)}
+                  >
+                    <MapPin size={15} />
+                    <span className="location-suggestion-copy">
+                      <strong>{item.label}</strong>
+                      <small>{item.detail}</small>
+                    </span>
+                    <span className="location-suggestion-kind">{item.kind}</span>
                   </button>
                 ))}
+                  {!suggestions.length && !locationLoading && (
+                    <p className="location-no-results">No matching places yet. Try a nearby city or PIN code.</p>
+                  )}
+                </div>
+                <small className="location-attribution">
+                  Place suggestions by{" "}
+                  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                    OpenStreetMap
+                  </a>
+                </small>
               </div>
             )}
           </div>
@@ -597,7 +897,10 @@ export default function EstateMarketplace() {
                 className="location-tool"
                 type="button"
                 aria-label="Use my location"
-                onClick={() => setQuery(city)}
+                onClick={() => {
+                  setLocationOpen(true)
+                  useCurrentLocation()
+                }}
               >
                 <LocateFixed size={19} />
               </button>
@@ -612,7 +915,12 @@ export default function EstateMarketplace() {
               >
                 <SlidersHorizontal size={17} />
               </button>
-              <button className="search-submit" type="button" aria-label="Search homes">
+              <button
+                className="search-submit"
+                type="button"
+                aria-label="Search homes"
+                onClick={() => document.querySelector(".listings-section")?.scrollIntoView({ behavior: "smooth" })}
+              >
                 Search
               </button>
             </div>
