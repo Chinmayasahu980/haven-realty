@@ -624,22 +624,22 @@ export default function EstateMarketplace() {
                 </span>
                 <div className="location-suggestions" role="listbox" aria-label="Location suggestions">
                   {suggestions.map((item, index) => (
-                  <button
-                    key={`${item.searchTerm}-${index}`}
-                    type="button"
-                    className="city-option"
-                    role="option"
-                    aria-selected={city === item.label}
-                    onClick={() => selectLocation(item)}
-                  >
-                    <MapPin size={15} />
-                    <span className="location-suggestion-copy">
-                      <strong>{item.label}</strong>
-                      <small>{item.detail}</small>
-                    </span>
-                    <span className="location-suggestion-kind">{item.kind}</span>
-                  </button>
-                ))}
+                    <button
+                      key={`${item.searchTerm}-${index}`}
+                      type="button"
+                      className="city-option"
+                      role="option"
+                      aria-selected={city === item.label}
+                      onClick={() => selectLocation(item)}
+                    >
+                      <MapPin size={15} />
+                      <span className="location-suggestion-copy">
+                        <strong>{item.label}</strong>
+                        <small>{item.detail}</small>
+                      </span>
+                      <span className="location-suggestion-kind">{item.kind}</span>
+                    </button>
+                  ))}
                   {!suggestions.length && !locationLoading && (
                     <p className="location-no-results">No matching places yet. Try a nearby city or PIN code.</p>
                   )}
