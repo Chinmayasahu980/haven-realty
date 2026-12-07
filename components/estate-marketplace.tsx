@@ -6,21 +6,31 @@ import {
   ArrowRight,
   BedDouble,
   Building2,
+  BadgeCheck,
   Check,
   ChevronDown,
   Compass,
+  ClipboardCheck,
   Filter,
+  Globe2,
+  Handshake,
   Heart,
   Home,
+  House,
   MapPin,
   Menu,
+  Mic,
+  LocateFixed,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
   Sofa,
   Sparkles,
   UserRound,
+  UsersRound,
   X,
 } from "lucide-react"
+import SiteFooter from "@/components/site-footer"
 
 type Property = {
   id: number
@@ -217,6 +227,8 @@ export default function EstateMarketplace() {
   const [mobileMenu, setMobileMenu] = useState(false)
   const [locationOpen, setLocationOpen] = useState(false)
   const [city, setCity] = useState("Bengaluru")
+  const [searchTab, setSearchTab] = useState("Buy")
+  const [propertyType, setPropertyType] = useState("All Residential")
 
   const visible = useMemo(
     () =>
@@ -383,88 +395,88 @@ export default function EstateMarketplace() {
 
         <div className="search-panel">
           <div className="search-tabs">
-            <button
-              className={mode === "Buy" ? "selected" : ""}
-              onClick={() => {
-                setMode("Buy")
-                setShowSaved(false)
-              }}
-            >
-              Buy
-            </button>
+            {["Buy", "Rent", "New Launch", "Commercial", "Plots/Land", "Projects"].map((tab) => (
+              <button
+                key={tab}
+                className={searchTab === tab ? "selected" : ""}
+                onClick={() => {
+                  setSearchTab(tab)
+                  if (tab === "Buy" || tab === "Rent") {
+                    setMode(tab)
+                    setShowSaved(false)
+                  }
+                }}
+              >
+                {tab}
+              </button>
+            ))}
 
-            <button
-              className={mode === "Rent" ? "selected" : ""}
-              onClick={() => {
-                setMode("Rent")
-                setShowSaved(false)
-              }}
-            >
-              Rent
-            </button>
-
-            <button
-              onClick={() =>
-                document.querySelector("#sell")?.scrollIntoView({
-                  behavior: "smooth",
-                })
-              }
-            >
-              Sell
-            </button>
+            <a className="post-property-button" href="#sell">
+              Post Property <span>FREE</span>
+            </a>
           </div>
 
           <div className="search-controls">
-            <label className="location-input">
-              <MapPin size={19} />
-
-              <span className="sr-only">Search location or home</span>
-
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="City, neighborhood, or ZIP"
-              />
-
-              <button
-                className="location-clear"
-                aria-label="Clear search"
-                onClick={() => setQuery("")}
+            <label className="property-type-select">
+              <span className="sr-only">Property category</span>
+              <select
+                value={propertyType}
+                onChange={(e) => setPropertyType(e.target.value)}
               >
-                <X size={15} />
-              </button>
+                <option>All Residential</option>
+                <option>Apartments</option>
+                <option>Villas</option>
+                <option>Penthouses</option>
+              </select>
+              <ChevronDown size={16} />
             </label>
 
             <span className="search-divider" />
 
-            <label className="price-select">
-              <span className="sr-only">Maximum price</span>
+            <div className="location-input">
+              <Search size={20} />
+              <span className="sr-only">Search location or home</span>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder='Search "Hyderabad"'
+              />
+              {query && (
+                <button
+                  className="location-clear"
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
 
-              <select
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(e.target.value)}
+            <div className="search-tools">
+              <button
+                className="location-tool"
+                type="button"
+                aria-label="Use my location"
+                onClick={() => setQuery(city)}
               >
-                <option value="Any price">Any price</option>
-                <option value="20000000">Under ₹2 Cr</option>
-                <option value="30000000">Under ₹3 Cr</option>
-              </select>
-
-              <ChevronDown size={15} />
-            </label>
-
-            <button
-              className="filter-trigger"
-              onClick={() => setFilterOpen(true)}
-              aria-label="Open filters"
-            >
-              <SlidersHorizontal size={17} />
-              <span>Filters</span>
-            </button>
-
-            <button className="search-submit" aria-label="Search homes">
-              <Search size={19} />
-              <span>Search homes</span>
-            </button>
+                <LocateFixed size={19} />
+              </button>
+              <button className="voice-tool" type="button" aria-label="Voice search">
+                <Mic size={19} />
+              </button>
+              <button
+                className="filter-trigger"
+                type="button"
+                onClick={() => setFilterOpen(true)}
+                aria-label="Open filters"
+              >
+                <SlidersHorizontal size={17} />
+              </button>
+              <button className="search-submit" type="button" aria-label="Search homes">
+                Search
+              </button>
+            </div>
           </div>
         </div>
 
@@ -566,6 +578,69 @@ export default function EstateMarketplace() {
         )}
       </section>
 
+      <section className="service-strip" aria-label="Property services">
+        <div className="service-strip-grid">
+          <button type="button" className="service-item">
+            <span className="service-icon"><UsersRound size={25} strokeWidth={1.6} /></span>
+            <span><strong>Fractional Ownership</strong><small>Own high-value homes</small></span>
+          </button>
+          <button type="button" className="service-item">
+            <span className="service-icon"><BadgeCheck size={25} strokeWidth={1.6} /></span>
+            <span><strong>Legal Assistance</strong><small>Verified documentation</small></span>
+          </button>
+          <button type="button" className="service-item">
+            <span className="service-icon"><ClipboardCheck size={25} strokeWidth={1.6} /></span>
+            <span><strong>Sale Agreement</strong><small>Simple, secure process</small></span>
+          </button>
+          <button type="button" className="service-item">
+            <span className="service-icon"><Building2 size={25} strokeWidth={1.6} /></span>
+            <span><strong>Builder Projects</strong><span className="new-tag">NEW</span></span>
+          </button>
+          <button type="button" className="service-item">
+            <span className="service-icon"><House size={25} strokeWidth={1.6} /></span>
+            <span><strong>Interiors</strong><small>End-to-end design</small></span>
+          </button>
+          <button type="button" className="service-item">
+            <span className="service-icon"><Globe2 size={25} strokeWidth={1.6} /></span>
+            <span><strong>NRI Services</strong><small>Assistance from abroad</small></span>
+          </button>
+        </div>
+      </section>
+
+      <section className="advantage-section" aria-label="Why choose Haven">
+        <div className="advantage-heading">
+          <span>THE HAVEN DIFFERENCE</span>
+          <h2>Why choose Haven</h2>
+        </div>
+
+        <div className="advantage-grid">
+          <article className="advantage-card">
+            <span className="advantage-number">01</span>
+            <ShieldCheck size={30} strokeWidth={1.5} />
+            <h3>Verified Owners</h3>
+            <p>Connect directly with verified owners and avoid unnecessary brokerage.</p>
+          </article>
+          <article className="advantage-card">
+            <span className="advantage-number">02</span>
+            <ClipboardCheck size={30} strokeWidth={1.5} />
+            <h3>Free Listing</h3>
+            <p>List your property easily and reach serious, relevant buyers.</p>
+          </article>
+          <article className="advantage-card featured">
+            <span className="advantage-number">03</span>
+            <House size={30} strokeWidth={1.5} />
+            <h3>Visit Less. Decide Better.</h3>
+            <p>Detailed homes, clear information, and fewer wasted site visits.</p>
+          </article>
+          <article className="advantage-card">
+            <span className="advantage-number">04</span>
+            <Handshake size={30} strokeWidth={1.5} />
+            <h3>Rental Support</h3>
+            <p>From agreement to move-in, get help at every step of renting.</p>
+          </article>
+        </div>
+      </section>
+
       <section id="sell" className="sell-banner">
         <div>
           <span className="section-kicker">
@@ -582,13 +657,7 @@ export default function EstateMarketplace() {
         </button>
       </section>
 
-      <footer className="footer">
-        <Brand />
-
-        <span>Good homes make room for good things.</span>
-
-        <span>© 2025 Haven Realty</span>
-      </footer>
+      <SiteFooter />
 
       <nav className="mobile-bottom" aria-label="Mobile navigation">
         <button
