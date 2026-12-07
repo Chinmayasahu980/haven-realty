@@ -1129,7 +1129,7 @@ export default function EstateMarketplace() {
             >
               Yes <ThumbsUp size={14} />
             </button>
-            <button
+            <button 
               type="button"
               className={demandFeedback === "no" ? "feedback-selected" : ""}
               aria-pressed={demandFeedback === "no"}
