@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import type { CSSProperties } from "react"
 import {
   ArrowDownUp,
   ArrowRight,
@@ -17,6 +18,7 @@ import {
   Heart,
   Home,
   House,
+  Info,
   MapPin,
   Menu,
   Mic,
@@ -26,6 +28,9 @@ import {
   SlidersHorizontal,
   Sofa,
   Sparkles,
+  ThumbsDown,
+  ThumbsUp,
+  TrendingUp,
   UserRound,
   UsersRound,
   X,
@@ -135,6 +140,48 @@ const properties: Property[] = [
 
 const categories = ["All homes", "Apartments", "Villas", "Penthouses"]
 
+const topGainers = [
+  { area: "Patia", type: "Apartments", growth: "+8.4%", period: "this quarter", tone: "copper" },
+  { area: "Kalinganagar", type: "Residential plots", growth: "+6.7%", period: "this quarter", tone: "green" },
+  { area: "Chandrasekharpur", type: "Family homes", growth: "+5.9%", period: "this quarter", tone: "blue" },
+]
+
+const demandCategories = [
+  {
+    name: "Apartment",
+    description: "Most searched localities for Flat/Apartment",
+    localities: [
+      { name: "Patia", searches: 12 },
+      { name: "Sundarpada", searches: 5 },
+      { name: "Chandrasekharpur", searches: 5 },
+      { name: "Cuttack Puri Road", searches: 5 },
+      { name: "Tankapani Road", searches: 4 },
+    ],
+  },
+  {
+    name: "Plots",
+    description: "Most searched localities for plots",
+    localities: [
+      { name: "Patia", searches: 6 },
+      { name: "Cuttack Puri Road", searches: 4 },
+      { name: "Tankapani Road", searches: 3 },
+      { name: "Sundarpada", searches: 3 },
+      { name: "Kalinganagar", searches: 3 },
+    ],
+  },
+  {
+    name: "Builder Floor",
+    description: "Most searched localities for builder floors",
+    localities: [
+      { name: "Patia", searches: 8 },
+      { name: "Sundarpada", searches: 6 },
+      { name: "Hanspal", searches: 4 },
+      { name: "Tankapani Road", searches: 3 },
+      { name: "Cuttack Puri Road", searches: 3 },
+    ],
+  },
+]
+
 function Brand() {
   return (
     <a href="#home" className="brand" aria-label="Haven home">
@@ -229,6 +276,8 @@ export default function EstateMarketplace() {
   const [city, setCity] = useState("Bengaluru")
   const [searchTab, setSearchTab] = useState("Buy")
   const [propertyType, setPropertyType] = useState("All Residential")
+  const [demandFeedback, setDemandFeedback] = useState<"yes" | "no" | null>(null)
+  const [openNavMenu, setOpenNavMenu] = useState<string | null>(null)
 
   const visible = useMemo(
     () =>
@@ -251,6 +300,14 @@ export default function EstateMarketplace() {
         ? current.filter((item) => item !== id)
         : [...current, id],
     )
+  }
+
+  const selectMode = (nextMode: "Buy" | "Rent") => {
+    setMode(nextMode)
+    setSearchTab(nextMode)
+    setShowSaved(false)
+    setMobileMenu(false)
+    setOpenNavMenu(null)
   }
 
   return (
@@ -302,27 +359,60 @@ export default function EstateMarketplace() {
             className={`desktop-nav ${mobileMenu ? "nav-open" : ""}`}
             aria-label="Main navigation"
           >
-            <button
-              className={!showSaved && mode === "Buy" ? "nav-active" : ""}
-              onClick={() => {
-                setMode("Buy")
-                setShowSaved(false)
-                setMobileMenu(false)
+            <div
+              className={`nav-dropdown ${openNavMenu === "buyers" ? "menu-open" : ""}`}
+              onMouseEnter={() => setOpenNavMenu("buyers")}
+              onMouseLeave={() => setOpenNavMenu(null)}
+              onFocus={() => setOpenNavMenu("buyers")}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  setOpenNavMenu(null)
+                }
               }}
             >
-              Buy
-            </button>
+              <button
+                type="button"
+                className={!showSaved && mode === "Buy" ? "nav-active" : ""}
+                aria-haspopup="true"
+                aria-expanded={openNavMenu === "buyers"}
+                onClick={() => setOpenNavMenu(openNavMenu === "buyers" ? null : "buyers")}
+              >
+                For Buyers <ChevronDown size={13} />
+              </button>
+              <div className="nav-dropdown-menu">
+                <span className="nav-menu-label">FIND A HOME</span>
+                <button type="button" onClick={() => selectMode("Buy")}>Buy a home</button>
+                <button type="button" onClick={() => { setCategory("Apartments"); selectMode("Buy") }}>Apartments</button>
+                <button type="button" onClick={() => { setCategory("Villas"); selectMode("Buy") }}>Villas</button>
+              </div>
+            </div>
 
-            <button
-              className={!showSaved && mode === "Rent" ? "nav-active" : ""}
-              onClick={() => {
-                setMode("Rent")
-                setShowSaved(false)
-                setMobileMenu(false)
+            <div
+              className={`nav-dropdown ${openNavMenu === "tenants" ? "menu-open" : ""}`}
+              onMouseEnter={() => setOpenNavMenu("tenants")}
+              onMouseLeave={() => setOpenNavMenu(null)}
+              onFocus={() => setOpenNavMenu("tenants")}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  setOpenNavMenu(null)
+                }
               }}
             >
-              Rent
-            </button>
+              <button
+                type="button"
+                className={!showSaved && mode === "Rent" ? "nav-active" : ""}
+                aria-haspopup="true"
+                aria-expanded={openNavMenu === "tenants"}
+                onClick={() => setOpenNavMenu(openNavMenu === "tenants" ? null : "tenants")}
+              >
+                For Tenants <ChevronDown size={13} />
+              </button>
+              <div className="nav-dropdown-menu">
+                <span className="nav-menu-label">FIND A RENTAL</span>
+                <button type="button" onClick={() => selectMode("Rent")}>Explore rental homes</button>
+                <button type="button" onClick={() => { setCategory("Apartments"); selectMode("Rent") }}>Rental apartments</button>
+              </div>
+            </div>
 
             <button
               className={showSaved ? "nav-active" : ""}
@@ -337,9 +427,58 @@ export default function EstateMarketplace() {
               )}
             </button>
 
-            <a href="#sell" onClick={() => setMobileMenu(false)}>
-              For owners
-            </a>
+            <div
+              className={`nav-dropdown ${openNavMenu === "owners" ? "menu-open" : ""}`}
+              onMouseEnter={() => setOpenNavMenu("owners")}
+              onMouseLeave={() => setOpenNavMenu(null)}
+              onFocus={() => setOpenNavMenu("owners")}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  setOpenNavMenu(null)
+                }
+              }}
+            >
+              <button
+                type="button"
+                aria-haspopup="true"
+                aria-expanded={openNavMenu === "owners"}
+                onClick={() => setOpenNavMenu(openNavMenu === "owners" ? null : "owners")}
+              >
+                For Owners <ChevronDown size={13} />
+              </button>
+              <div className="nav-dropdown-menu">
+                <span className="nav-menu-label">PROPERTY OWNERS</span>
+                <a href="#sell" onClick={() => { setMobileMenu(false); setOpenNavMenu(null) }}>List your property</a>
+                <a href="#sell" onClick={() => { setMobileMenu(false); setOpenNavMenu(null) }}>Owner services</a>
+              </div>
+            </div>
+
+            <div
+              className={`nav-dropdown ${openNavMenu === "insights" ? "menu-open" : ""}`}
+              onMouseEnter={() => setOpenNavMenu("insights")}
+              onMouseLeave={() => setOpenNavMenu(null)}
+              onFocus={() => setOpenNavMenu("insights")}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                  setOpenNavMenu(null)
+                }
+              }}
+            >
+              <button
+                type="button"
+                aria-haspopup="true"
+                aria-expanded={openNavMenu === "insights"}
+                onClick={() => setOpenNavMenu(openNavMenu === "insights" ? null : "insights")}
+              >
+                Insights <ChevronDown size={13} />
+              </button>
+              <div className="nav-dropdown-menu">
+                <span className="nav-menu-label">LOCAL MARKET</span>
+                <a href="#top-gainers" onClick={() => { setMobileMenu(false); setOpenNavMenu(null) }}>Top gainers</a>
+                <a href="#demand-in-bhubaneswar" onClick={() => { setMobileMenu(false); setOpenNavMenu(null) }}>Buyer demand</a>
+              </div>
+            </div>
+
             <a
               className="mobile-list-link"
               href="#sell"
@@ -484,6 +623,106 @@ export default function EstateMarketplace() {
           <span className="note-dot" />
           A better way to find your next chapter
         </div>
+      </section>
+
+      <section className="market-insights" aria-label="Bhubaneswar real estate market insights">
+        <div className="insights-heading">
+          <div>
+            <span className="section-kicker">A CLOSER LOOK AT THE MARKET</span>
+            <h2>Where the market is moving</h2>
+            <p>Example market snapshots for Bhubaneswar. Trends are illustrative, not live data.</p>
+          </div>
+          <span className="insights-city"><MapPin size={14} /> Bhubaneswar</span>
+        </div>
+
+        <section className="gainers-panel" id="top-gainers" aria-labelledby="gainers-title">
+          <div className="insight-title-row">
+            <div>
+              <span className="insight-overline">AREA SPOTLIGHT</span>
+              <h3 id="gainers-title">Top gainers</h3>
+            </div>
+            <span className="insight-period"><TrendingUp size={15} /> Quarterly growth</span>
+          </div>
+          <div className="gainer-grid">
+            {topGainers.map((gainer, index) => (
+              <article className={`gainer-card gainer-${gainer.tone}`} key={gainer.area}>
+                <span className="gainer-rank">0{index + 1}</span>
+                <span className="gainer-type">{gainer.type}</span>
+                <h4>{gainer.area}</h4>
+                <div className="gainer-growth">
+                  <strong>{gainer.growth}</strong>
+                  <span>{gainer.period}</span>
+                </div>
+                <div className="gainer-sparkline" aria-hidden="true">
+                  <span /><span /><span /><span /><span /><span /><span />
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="demand-panel" id="demand-in-bhubaneswar" aria-labelledby="demand-title">
+          <div className="insight-title-row demand-title-row">
+            <div>
+              <div className="demand-title">
+                <h3 id="demand-title">Demand in Bhubaneswar</h3>
+                <Info size={17} aria-label="Illustrative search interest data" />
+              </div>
+              <p>Where home seekers are searching most <span>· Example search interest</span></p>
+            </div>
+            <button
+              className="demand-next"
+              type="button"
+              aria-label="Scroll to more property types"
+              onClick={() => document.getElementById("demand-cards")?.scrollBy({ left: 340, behavior: "smooth" })}
+            >
+              <ArrowRight size={18} />
+            </button>
+          </div>
+
+          <div className="demand-carousel" id="demand-cards">
+            {demandCategories.map((category) => (
+              <article className="demand-card" key={category.name}>
+                <h4>{category.name}</h4>
+                <p>{category.description}</p>
+                <ol>
+                  {category.localities.map((locality, index) => (
+                    <li key={locality.name}>
+                      <div className="demand-locality">
+                        <span className="demand-rank">#{index + 1}</span>
+                        <span className="demand-name">{locality.name}</span>
+                        <span className="demand-percent">{locality.searches}%</span>
+                      </div>
+                      <span className="demand-bar" style={{ "--demand-width": `${Math.max(9, locality.searches / 12 * 100)}%` } as CSSProperties} />
+                    </li>
+                  ))}
+                </ol>
+                <span className="demand-card-foot">Search interest by locality</span>
+              </article>
+            ))}
+          </div>
+
+          <div className="demand-feedback" aria-live="polite">
+            <span>Is this helpful?</span>
+            <button
+              type="button"
+              className={demandFeedback === "yes" ? "feedback-selected" : ""}
+              aria-pressed={demandFeedback === "yes"}
+              onClick={() => setDemandFeedback("yes")}
+            >
+              Yes <ThumbsUp size={14} />
+            </button>
+            <button
+              type="button"
+              className={demandFeedback === "no" ? "feedback-selected" : ""}
+              aria-pressed={demandFeedback === "no"}
+              onClick={() => setDemandFeedback("no")}
+            >
+              No <ThumbsDown size={14} />
+            </button>
+            {demandFeedback && <small>Thanks for your feedback.</small>}
+          </div>
+        </section>
       </section>
 
       <section className="listings-section" aria-label="Property listings">
