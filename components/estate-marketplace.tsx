@@ -830,7 +830,7 @@ export default function EstateMarketplace() {
                 setMobileMenu(false)
               }}
             >
-              Saved homes
+
               {saved.length > 0 && (
                 <span className="saved-count">{saved.length}</span>
               )}
