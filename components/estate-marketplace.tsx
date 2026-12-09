@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { CSSProperties } from "react"
+import { useRouter } from "next/navigation"
 import {
   ArrowDownUp,
   ArrowRight,
@@ -36,21 +37,8 @@ import {
   X,
 } from "lucide-react"
 import SiteFooter from "@/components/site-footer"
-
-type Property = {
-  id: number
-  name: string
-  area: string
-  price: string
-  numericPrice: number
-  beds: number
-  baths: number
-  sqft: string
-  type: string
-  image: string
-  badge?: string
-  rent?: boolean
-}
+import { properties, PROPERTY_TYPES } from "@/lib/properties"
+import type { Property } from "@/lib/properties"
 
 type LocationSuggestion = {
   label: string
@@ -122,6 +110,8 @@ function getNearbySuggestions(result: GeocodingResult): LocationSuggestion[] {
 
 const popularLocations: LocationSuggestion[] = [
   { label: "Bengaluru", detail: "Karnataka", searchTerm: "Bengaluru", kind: "City" },
+  { label: "Berhampur", detail: "Odisha", searchTerm: "Berhampur", kind: "City" },
+  { label: "Ankuli", detail: "Berhampur, Odisha", searchTerm: "Ankuli, Berhampur", kind: "Locality" },
   { label: "Indiranagar", detail: "Bengaluru, Karnataka", searchTerm: "Indiranagar, Bengaluru", kind: "Locality" },
   { label: "Koramangala", detail: "Bengaluru, Karnataka", searchTerm: "Koramangala, Bengaluru", kind: "Locality" },
   { label: "Whitefield", detail: "Bengaluru, Karnataka", searchTerm: "Whitefield, Bengaluru", kind: "Locality" },
@@ -135,93 +125,7 @@ const popularLocations: LocationSuggestion[] = [
   { label: "400001", detail: "Mumbai, Maharashtra", searchTerm: "400001", kind: "PIN code" },
 ]
 
-const properties: Property[] = [
-  {
-    id: 1,
-    name: "The Willow House",
-    area: "Indiranagar, Bengaluru",
-    price: "₹2.45 Cr",
-    numericPrice: 24500000,
-    beds: 3,
-    baths: 3,
-    sqft: "1,840",
-    type: "Villa",
-    image:
-      "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=85",
-    badge: "JUST LISTED",
-  },
-  {
-    id: 2,
-    name: "Casa Verde",
-    area: "Koramangala, Bengaluru",
-    price: "₹1.82 Cr",
-    numericPrice: 18200000,
-    beds: 3,
-    baths: 2,
-    sqft: "1,560",
-    type: "Apartment",
-    image:
-      "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85",
-  },
-  {
-    id: 3,
-    name: "The Glasshouse",
-    area: "Whitefield, Bengaluru",
-    price: "₹3.10 Cr",
-    numericPrice: 31000000,
-    beds: 4,
-    baths: 4,
-    sqft: "2,420",
-    type: "Penthouse",
-    image:
-      "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1200&q=85",
-    badge: "OPEN HOUSE",
-  },
-  {
-    id: 4,
-    name: "Sunday Morning",
-    area: "Jubilee Hills, Hyderabad",
-    price: "₹1.25 L / mo",
-    numericPrice: 125000,
-    beds: 2,
-    baths: 2,
-    sqft: "1,320",
-    type: "Apartment",
-    image:
-      "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=85",
-    rent: true,
-  },
-  {
-    id: 5,
-    name: "Olive & Oak",
-    area: "Assagao, Goa",
-    price: "₹4.80 Cr",
-    numericPrice: 48000000,
-    beds: 4,
-    baths: 3,
-    sqft: "2,760",
-    type: "Villa",
-    image:
-      "https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=1200&q=85",
-  },
-  {
-    id: 6,
-    name: "Little Fern",
-    area: "Powai, Mumbai",
-    price: "₹85,000 / mo",
-    numericPrice: 85000,
-    beds: 2,
-    baths: 2,
-    sqft: "1,110",
-    type: "Apartment",
-    image:
-      "https://images.unsplash.com/photo-1600607687644-c7171b42498f?auto=format&fit=crop&w=1200&q=85",
-    rent: true,
-    badge: "NEW",
-  },
-]
-
-const categories = ["All homes", "Apartments", "Villas", "Penthouses"]
+const categories = ["All properties", ...PROPERTY_TYPES]
 
 const topGainers = [
   { area: "Patia", type: "Apartments", growth: "+8.4%", period: "this quarter", tone: "copper" },
@@ -294,13 +198,9 @@ function PropertyCard({
       <button
         className="photo-button"
         onClick={onOpen}
-        aria-label={`View ${property.name}`}
+        aria-label={`View ${property.title}`}
       >
-        <img src={property.image} alt={`Interior of ${property.name}`} />
-
-        {property.badge && (
-          <span className="photo-badge">{property.badge}</span>
-        )}
+        <img src={property.imagePath} alt={property.title} />
       </button>
 
       <button
@@ -313,28 +213,32 @@ function PropertyCard({
 
       <button className="card-info" onClick={onOpen}>
         <div className="card-title-line">
-          <h3>{property.name}</h3>
+          <h3>{property.title}</h3>
           <span className="card-type">{property.type}</span>
         </div>
 
         <p className="property-location">
           <MapPin size={14} />
-          {property.area}
+          {property.locality}, {property.city}
         </p>
 
         <div className="card-bottom">
           <div className="property-specs">
-            <span>
-              <BedDouble size={15} />
-              {property.beds} beds
-            </span>
+            {property.bedrooms > 0 && (
+              <span>
+                <BedDouble size={15} />
+                {property.bedrooms} beds
+              </span>
+            )}
 
-            <span>
-              <Sofa size={15} />
-              {property.baths} baths
-            </span>
+            {property.bathrooms > 0 && (
+              <span>
+                <Sofa size={15} />
+                {property.bathrooms} baths
+              </span>
+            )}
 
-            <span>{property.sqft} sq ft</span>
+            <span>{property.size}</span>
           </div>
 
           <strong>{property.price}</strong>
@@ -345,14 +249,15 @@ function PropertyCard({
 }
 
 export default function EstateMarketplace() {
-  const [mode, setMode] = useState<"Buy" | "Rent">("Buy")
+  const router = useRouter()
+  const [mode, setMode] = useState<"All" | "Buy" | "Rent">("All")
   const [query, setQuery] = useState("")
-  const [category, setCategory] = useState("All homes")
+  const [category, setCategory] = useState("All properties")
   const [saved, setSaved] = useState<number[]>([])
   const [showSaved, setShowSaved] = useState(false)
-  const [selected, setSelected] = useState<Property | null>(null)
   const [filterOpen, setFilterOpen] = useState(false)
   const [maxPrice, setMaxPrice] = useState("Any price")
+  const [priceSort, setPriceSort] = useState<"featured" | "low-high" | "high-low">("featured")
   const [accountOpen, setAccountOpen] = useState(false)
   const [mobileMenu, setMobileMenu] = useState(false)
   const [locationOpen, setLocationOpen] = useState(false)
@@ -367,16 +272,14 @@ export default function EstateMarketplace() {
   const [locationError, setLocationError] = useState("")
   const [locating, setLocating] = useState(false)
   const lastGeocodingRequest = useRef(0)
-  const [searchTab, setSearchTab] = useState("Buy")
-  const [propertyType, setPropertyType] = useState("All Residential")
+  const [searchTab, setSearchTab] = useState("All")
+  const [propertyType, setPropertyType] = useState("All properties")
   const [demandFeedback, setDemandFeedback] = useState<"yes" | "no" | null>(null)
   const [openNavMenu, setOpenNavMenu] = useState<string | null>(null)
 
   useEffect(() => {
     const savedLocation = window.localStorage.getItem("haven-location")
-    const savedSearch = window.localStorage.getItem("haven-location-search")
     if (savedLocation) setCity(savedLocation)
-    if (savedSearch) setQuery(savedSearch)
   }, [])
 
   useEffect(() => {
@@ -610,20 +513,26 @@ export default function EstateMarketplace() {
     )
   }
 
-  const visible = useMemo(
-    () =>
-      properties.filter(
-        (p) =>
-          (showSaved ? saved.includes(p.id) : true) &&
-          (mode === "Rent" ? p.rent : !p.rent) &&
-          (p.area.toLowerCase().includes(query.toLowerCase()) ||
-            p.name.toLowerCase().includes(query.toLowerCase())) &&
-          (category === "All homes" ||
-            p.type.toLowerCase() === category.slice(0, -1).toLowerCase()) &&
-          (maxPrice === "Any price" || p.numericPrice <= Number(maxPrice)),
-      ),
-    [mode, query, category, showSaved, saved, maxPrice],
-  )
+  const visible = useMemo(() => {
+    const search = query.trim().toLowerCase()
+    return properties
+      .filter((property) => {
+        const location = `${property.city} ${property.locality} ${property.area}`.toLowerCase()
+        return (
+          (showSaved ? saved.includes(property.id) : true) &&
+          (mode === "All" || (mode === "Rent" ? property.rent === true : property.rent !== true)) &&
+          (!search || search.split(/[\s,]+/).filter(Boolean).every((term) => location.includes(term))) &&
+          (category === "All properties" || property.type === category) &&
+          (propertyType === "All properties" || property.type === propertyType) &&
+          (maxPrice === "Any price" || property.numericPrice <= Number(maxPrice))
+        )
+      })
+      .sort((first, second) => {
+        if (priceSort === "low-high") return first.numericPrice - second.numericPrice
+        if (priceSort === "high-low") return second.numericPrice - first.numericPrice
+        return first.id - second.id
+      })
+  }, [mode, query, category, propertyType, showSaved, saved, maxPrice, priceSort])
 
   const toggleSaved = (id: number) => {
     setSaved((current) =>
@@ -633,7 +542,7 @@ export default function EstateMarketplace() {
     )
   }
 
-  const selectMode = (nextMode: "Buy" | "Rent") => {
+  const selectMode = (nextMode: "All" | "Buy" | "Rent") => {
     setMode(nextMode)
     setSearchTab(nextMode)
     setShowSaved(false)
@@ -943,13 +852,13 @@ export default function EstateMarketplace() {
 
         <div className="search-panel">
           <div className="search-tabs">
-            {["Buy", "Rent", "New Launch", "Commercial", "Plots/Land", "Projects"].map((tab) => (
+            {["All", "Buy", "Rent", "New Launch", "Commercial", "Plots/Land", "Projects"].map((tab) => (
               <button
                 key={tab}
                 className={searchTab === tab ? "selected" : ""}
                 onClick={() => {
                   setSearchTab(tab)
-                  if (tab === "Buy" || tab === "Rent") {
+                  if (tab === "All" || tab === "Buy" || tab === "Rent") {
                     setMode(tab)
                     setShowSaved(false)
                   }
@@ -971,10 +880,8 @@ export default function EstateMarketplace() {
                 value={propertyType}
                 onChange={(e) => setPropertyType(e.target.value)}
               >
-                <option>All Residential</option>
-                <option>Apartments</option>
-                <option>Villas</option>
-                <option>Penthouses</option>
+                <option>All properties</option>
+                {PROPERTY_TYPES.map((type) => <option key={type}>{type}</option>)}
               </select>
               <ChevronDown size={16} />
             </label>
@@ -987,7 +894,7 @@ export default function EstateMarketplace() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder='Search "Hyderabad"'
+                placeholder='Search city, locality or area'
               />
               {query && (
                 <button
@@ -1142,7 +1049,7 @@ export default function EstateMarketplace() {
         </section>
       </section>
 
-      <section className="listings-section" aria-label="Property listings">
+      <section id="listings" className="listings-section" aria-label="Property listings">
         <div className="section-header">
           <div>
             <span className="section-kicker">CURATED FOR YOU</span>
@@ -1150,7 +1057,7 @@ export default function EstateMarketplace() {
             <h2>
               {showSaved
                 ? "Your saved homes"
-                : mode === "Buy"
+                : mode !== "Rent"
                   ? "Homes worth coming home to"
                   : "A place to call yours"}
             </h2>
@@ -1165,11 +1072,15 @@ export default function EstateMarketplace() {
           <button
             className="view-all"
             onClick={() => {
-              setCategory("All homes")
+              setQuery("")
+              setCategory("All properties")
+              setPropertyType("All properties")
+              setMaxPrice("Any price")
+              setPriceSort("featured")
               setShowSaved(false)
             }}
           >
-            View all homes <ArrowRight size={16} />
+            Clear search <ArrowRight size={16} />
           </button>
         </div>
 
@@ -1200,7 +1111,7 @@ export default function EstateMarketplace() {
                 property={property}
                 saved={saved.includes(property.id)}
                 onSave={() => toggleSaved(property.id)}
-                onOpen={() => setSelected(property)}
+                onOpen={() => router.push(`/properties/${property.id}`)}
               />
             ))}
           </div>
@@ -1223,8 +1134,10 @@ export default function EstateMarketplace() {
             <button
               onClick={() => {
                 setQuery("")
-                setCategory("All homes")
+                setCategory("All properties")
+                setPropertyType("All properties")
                 setMaxPrice("Any price")
+                setPriceSort("featured")
                 setShowSaved(false)
               }}
             >
@@ -1401,87 +1314,31 @@ export default function EstateMarketplace() {
               <option value="30000000">Under ₹3 Cr</option>
             </select>
 
+            <label className="filter-label" htmlFor="filter-sort">
+              Sort by price
+            </label>
+            <select
+              id="filter-sort"
+              className="filter-select"
+              value={priceSort}
+              onChange={(e) => {
+                const value = e.target.value
+                if (value === "low-high" || value === "high-low" || value === "featured") {
+                  setPriceSort(value)
+                }
+              }}
+            >
+              <option value="featured">Featured</option>
+              <option value="low-high">Price: Low to high</option>
+              <option value="high-low">Price: High to low</option>
+            </select>
+
             <button
               className="apply-button"
               onClick={() => setFilterOpen(false)}
             >
               Show {visible.length} homes <ArrowRight size={16} />
             </button>
-          </section>
-        </div>
-      )}
-
-      {/* Property Details Dialog */}
-      {selected && (
-        <div className="overlay" onClick={() => setSelected(null)}>
-          <section
-            className="dialog detail-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="detail-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className="close-button detail-close"
-              onClick={() => setSelected(null)}
-              aria-label="Close details"
-            >
-              <X size={20} />
-            </button>
-
-            <img
-              className="detail-image"
-              src={selected.image}
-              alt={`Interior of ${selected.name}`}
-            />
-
-            <div className="detail-copy">
-              <span className="section-kicker">
-                {selected.type.toUpperCase()} · {selected.sqft} SQ FT
-              </span>
-
-              <h2 id="detail-title">{selected.name}</h2>
-
-              <p className="property-location">
-                <MapPin size={15} />
-                {selected.area}
-              </p>
-
-              <strong className="detail-price">{selected.price}</strong>
-
-              <p className="detail-description">
-                A considered home with generous natural light, warm finishes,
-                and thoughtful spaces for everyday living. Set in a neighborhood
-                with everything you need close by.
-              </p>
-
-              <div className="detail-specs">
-                <span>
-                  <BedDouble size={17} />
-                  {selected.beds} bedrooms
-                </span>
-
-                <span>
-                  <Sofa size={17} />
-                  {selected.baths} bathrooms
-                </span>
-
-                <span>
-                  <Building2 size={17} />
-                  {selected.sqft} sq ft
-                </span>
-              </div>
-
-              <button
-                className="apply-button"
-                onClick={() => {
-                  setSelected(null)
-                  setAccountOpen(true)
-                }}
-              >
-                Get in touch <ArrowRight size={16} />
-              </button>
-            </div>
           </section>
         </div>
       )}
